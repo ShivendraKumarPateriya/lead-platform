@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-muted text-primary font-sans antialiased;
+  }
+}
+
+@layer utilities {
+  .badge-new {
+    @apply bg-indigo-100 text-indigo-700;
+  }
+  .badge-contacted {
+    @apply bg-yellow-100 text-yellow-700;
+  }
+  .badge-qualified {
+    @apply bg-blue-100 text-blue-700;
+  }
+  .badge-proposal {
+    @apply bg-purple-100 text-purple-700;
+  }
+  .badge-won {
+    @apply bg-green-100 text-green-700;
+  }
+  .badge-lost {
+    @apply bg-red-100 text-red-700;
+  }
+}
