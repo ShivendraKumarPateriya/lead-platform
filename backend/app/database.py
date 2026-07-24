@@ -1,23 +1,34 @@
-import os
-from typing import AsyncGenerator
-from dotenv import load_dotenv
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
+import os
 
-load_dotenv()
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 
-DATABASE_URL = os.getenv("DATABASE_URL")
 
-if DATABASE_URL:
-    engine = create_async_engine(DATABASE_URL)
-    async_session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-else:
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
-    async_session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+def _build_engine(url: str):
+    """Build async engine, stripping asyncpg-incompatible query params."""
+    connect_args = {}
+    if "asyncpg" in url:
+        from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
+        parsed = urlparse(url)
+        qs = parse_qs(parsed.query, keep_blank_values=True)
+        ssl_mode = qs.pop("sslmode", [None])[0]
+        qs.pop("channel_binding", None)
+        if ssl_mode in ("require", "verify-ca", "verify-full"):
+            connect_args["ssl"] = True
+        new_query = urlencode({k: v[0] for k, v in qs.items()})
+        url = urlunparse(parsed._replace(query=new_query))
+    return create_async_engine(url, echo=False, connect_args=connect_args)
+
+
+engine = _build_engine(DATABASE_URL)
+AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
 
 class Base(DeclarativeBase):
     pass
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session_maker() as session:
+
+async def get_db():
+    async with AsyncSessionLocal() as session:
         yield session
